@@ -2,6 +2,7 @@ import express from 'express';
 import { RequestHandler } from 'express';
 import { authenticate } from './middleware/authenticate.js';
 import { createTicketRouter } from './routes/tickets.js';
+import emailWebhookRouter from './routes/email-webhook.js';
 
 export function createApp(
   authMiddleware: RequestHandler = authenticate
@@ -12,6 +13,7 @@ export function createApp(
 
   app.get('/health', (req, res) => res.send('OK'));
 
+  app.use('/webhooks', emailWebhookRouter);
   app.use('/tickets', createTicketRouter(authMiddleware));
 
   return app;
