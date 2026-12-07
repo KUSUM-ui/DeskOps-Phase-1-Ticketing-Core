@@ -8,12 +8,23 @@ const demoMode =
 
 const demoAuth: RequestHandler = (req, res, next) => {
   if (!demoMode) {
-    return res.status(403).json({ message: 'Demo mode is disabled' });
+    return res.status(403).json({
+      message: 'Demo mode is disabled',
+    });
+  }
+
+  const userId = process.env.DEMO_USER_ID;
+  const organisationId = process.env.DEMO_ORGANISATION_ID;
+
+  if (!userId || !organisationId) {
+    return res.status(500).json({
+      message: 'Demo environment is not configured',
+    });
   }
 
   req.user = {
-    id: process.env.DEMO_USER_ID!,
-    organisationId: process.env.DEMO_ORGANISATION_ID!,
+    id: userId,
+    organisationId,
     role: 'RESIDENT',
   };
 
@@ -24,8 +35,10 @@ const serverApp = demoMode
   ? createApp(demoAuth)
   : app;
 
-serverApp.listen(3000, () => {
+const port = Number(process.env.PORT) || 3000;
+
+serverApp.listen(port, '0.0.0.0', () => {
   console.log(
-    `Server running on port 3000 (${demoMode ? 'DEMO MODE' : 'normal mode'})`
+    `Server running on port ${port} (${demoMode ? 'DEMO MODE' : 'normal mode'})`
   );
 });
