@@ -5,6 +5,10 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
+      '/demo': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+      },
       '/tickets': {
         target: 'http://localhost:3000',
         changeOrigin: true,

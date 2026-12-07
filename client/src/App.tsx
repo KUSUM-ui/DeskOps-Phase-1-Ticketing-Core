@@ -15,10 +15,8 @@ type Priority = 'Low' | 'Medium' | 'High' | 'Urgent'
 
 type Ticket = {
   id: string
-  apiId: string
   title: string
   property: string
-  resident: string
   category: string
   priority: Priority
   status: Status
@@ -27,17 +25,13 @@ type Ticket = {
 }
 
 type ApiTicket = {
-  id: string
   title: string
   description: string
-  propertyId: string
   status: string
   priority: string
   createdAt: string
-  createdById: string
+  updatedAt: string
 }
-
-const PROPERTY_ID = '33333333-3333-4333-8333-333333333333'
 
 const statusFromApi: Record<string, Status> = {
   NEW: 'New',
@@ -49,16 +43,6 @@ const statusFromApi: Record<string, Status> = {
   CLOSED: 'Closed',
 }
 
-const statusToApi: Record<Status, string> = {
-  New: 'NEW',
-  Triaged: 'TRIAGED',
-  Assigned: 'ASSIGNED',
-  'In Progress': 'IN_PROGRESS',
-  'On Hold': 'ON_HOLD',
-  Resolved: 'RESOLVED',
-  Closed: 'CLOSED',
-}
-
 const priorityFromApi: Record<string, Priority> = {
   LOW: 'Low',
   NORMAL: 'Medium',
@@ -66,20 +50,11 @@ const priorityFromApi: Record<string, Priority> = {
   URGENT: 'Urgent',
 }
 
-const priorityToApi: Record<Priority, string> = {
-  Low: 'LOW',
-  Medium: 'NORMAL',
-  High: 'HIGH',
-  Urgent: 'URGENT',
-}
-
-function mapTicket(ticket: ApiTicket): Ticket {
+function mapTicket(ticket: ApiTicket, index: number): Ticket {
   return {
-    id: `TKT-${ticket.id.slice(0, 8).toUpperCase()}`,
-    apiId: ticket.id,
+    id: `DEMO-${String(index + 1).padStart(3, '0')}`,
     title: ticket.title,
     property: 'Greenfield Apartments',
-    resident: 'Demo Resident',
     category: 'Maintenance',
     priority: priorityFromApi[ticket.priority] ?? 'Medium',
     status: statusFromApi[ticket.status] ?? 'New',
@@ -99,22 +74,15 @@ function App() {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('All')
   const [activeNav, setActiveNav] = useState('Overview')
-  const [showForm, setShowForm] = useState(false)
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null)
-
-  const [newTitle, setNewTitle] = useState('')
-  const [newDescription, setNewDescription] = useState('')
-  const [newProperty, setNewProperty] = useState('')
-  const [newCategory, setNewCategory] = useState('General')
-  const [newPriority, setNewPriority] = useState<Priority>('Medium')
 
   useEffect(() => {
     async function loadTickets() {
       try {
-        const response = await fetch('/tickets')
+        const response = await fetch('/demo/tickets')
 
         if (!response.ok) {
-          throw new Error('Could not load tickets')
+          throw new Error('Could not load demo tickets')
         }
 
         const data: ApiTicket[] = await response.json()
@@ -137,90 +105,30 @@ function App() {
       const matchesSearch =
         ticket.title.toLowerCase().includes(query) ||
         ticket.id.toLowerCase().includes(query) ||
-        ticket.resident.toLowerCase().includes(query) ||
         ticket.property.toLowerCase().includes(query)
 
       return matchesFilter && matchesSearch
     })
   }, [tickets, filter, search])
 
-  const createTicket = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setError('')
-
-    try {
-      const response = await fetch('/tickets', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          propertyId: PROPERTY_ID,
-          title: newTitle.trim(),
-          description: newDescription.trim(),
-          priority: priorityToApi[newPriority],
-        }),
-      })
-
-      if (!response.ok) {
-        throw new Error('Failed to create ticket')
-      }
-
-      const data: ApiTicket = await response.json()
-      const createdTicket = mapTicket(data)
-
-      setTickets((current) => [createdTicket, ...current])
-
-      setNewTitle('')
-      setNewDescription('')
-      setNewProperty('')
-      setNewCategory('General')
-      setNewPriority('Medium')
-      setShowForm(false)
-      setFilter('All')
-      setActiveNav('Tickets')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong')
-    }
-  }
-
-  const updateStatus = async (ticketId: string, status: Status) => {
-    const currentTicket = tickets.find((ticket) => ticket.id === ticketId)
-
-    if (!currentTicket) return
-
-    setError('')
-
-    try {
-      const response = await fetch(`/tickets/${currentTicket.apiId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: statusToApi[status] }),
-      })
-
-      if (!response.ok) {
-        throw new Error('Failed to update ticket status')
-      }
-
-      const data: ApiTicket = await response.json()
-      const updatedTicket = mapTicket(data)
-
-      setTickets((current) =>
-        current.map((ticket) =>
-          ticket.id === ticketId ? updatedTicket : ticket,
-        ),
-      )
-
-      setSelectedTicket(updatedTicket)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong')
-    }
-  }
-
   const newCount = tickets.filter((ticket) => ticket.status === 'New').length
-  const progressCount = tickets.filter((ticket) => ticket.status === 'In Progress').length
-  const resolvedCount = tickets.filter((ticket) => ticket.status === 'Resolved').length
-  const urgentCount = tickets.filter(
-    (ticket) => ticket.priority === 'Urgent' && ticket.status !== 'Resolved',
+  const progressCount = tickets.filter(
+    (ticket) => ticket.status === 'In Progress',
   ).length
+  const resolvedCount = tickets.filter(
+    (ticket) => ticket.status === 'Resolved',
+  ).length
+  const urgentCount = tickets.filter(
+    (ticket) =>
+      ticket.priority === 'Urgent' && ticket.status !== 'Resolved',
+  ).length
+
+  const today = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: '2-digit',
+    year: 'numeric',
+  }).toUpperCase()
 
   return (
     <div className="app-shell">
@@ -240,7 +148,6 @@ function App() {
             { name: 'Overview', icon: '▦' },
             { name: 'Tickets', icon: '▤' },
             { name: 'Properties', icon: '⌂' },
-            { name: 'Residents', icon: '♙' },
           ].map((item) => (
             <button
               className={`nav-item ${activeNav === item.name ? 'active' : ''}`}
@@ -263,17 +170,17 @@ function App() {
           <div className="help-card">
             <div className="help-icon">?</div>
             <strong>Need help?</strong>
-            <p>Visit our help centre for support.</p>
-            <button onClick={() => alert('Help centre coming soon.')}>
-              Open help centre ↗
+            <p>Explore the DeskOps ticketing demo.</p>
+            <button onClick={() => alert('Thank you for exploring DeskOps!')}>
+              Explore demo ↗
             </button>
           </div>
 
           <div className="profile">
-            <div className="avatar">AD</div>
+            <div className="avatar">D</div>
             <div className="profile-info">
-              <strong>Demo Resident</strong>
-              <span>Resident</span>
+              <strong>Demo Workspace</strong>
+              <span>Read-only access</span>
             </div>
             <span className="profile-menu">···</span>
           </div>
@@ -287,21 +194,22 @@ function App() {
           </div>
 
           <div className="topbar-right">
-            <span className="demo-label">DEMO WORKSPACE</span>
-            <button className="notification-button" aria-label="Notifications">
-              ♧<i />
-            </button>
-            <div className="top-avatar">DR</div>
+            <span className="demo-label">READ-ONLY DEMO</span>
+            <div className="top-avatar">D</div>
           </div>
         </header>
 
         <div className="page-content">
-          {loading && <p className="muted">Loading tickets...</p>}
+          {loading && <p className="muted">Loading demo tickets...</p>}
 
           {error && (
             <p role="alert" style={{ color: '#c0392b', marginBottom: 16 }}>
               {error}
             </p>
+          )}
+
+          {!loading && !error && tickets.length === 0 && (
+            <p className="muted">No demo tickets are currently available.</p>
           )}
 
           {selectedTicket ? (
@@ -318,7 +226,7 @@ function App() {
                   <span className="eyebrow">{selectedTicket.id}</span>
                   <h2>{selectedTicket.title}</h2>
                   <p className="muted">
-                    {selectedTicket.property} · Submitted by {selectedTicket.resident}
+                    {selectedTicket.property} · Demo maintenance request
                   </p>
                 </div>
 
@@ -360,47 +268,18 @@ function App() {
                   </div>
 
                   <div className="detail-row">
-                    <span>Resident</span>
-                    <strong>{selectedTicket.resident}</strong>
-                  </div>
-
-                  <div className="detail-row">
                     <span>Description</span>
                     <strong>{selectedTicket.description}</strong>
                   </div>
                 </div>
 
                 <div className="detail-card">
-                  <span className="eyebrow">UPDATE STATUS</span>
+                  <span className="eyebrow">DEMO ACCESS</span>
                   <p className="muted">
-                    Change the current status of this ticket.
+                    This is a read-only demonstration. Ticket information can
+                    be viewed, but changes are disabled.
                   </p>
-
-                  <div className="status-actions">
-                    {(
-                      [
-                        'New',
-                        'Triaged',
-                        'Assigned',
-                        'In Progress',
-                        'On Hold',
-                        'Resolved',
-                        'Closed',
-                      ] as Status[]
-                    ).map((status) => (
-                      <button
-                        key={status}
-                        className={
-                          selectedTicket.status === status
-                            ? 'status-choice selected'
-                            : 'status-choice'
-                        }
-                        onClick={() => updateStatus(selectedTicket.id, status)}
-                      >
-                        {status}
-                      </button>
-                    ))}
-                  </div>
+                  <span className="demo-label">READ-ONLY</span>
                 </div>
               </div>
             </section>
@@ -408,7 +287,7 @@ function App() {
             <>
               <section className="welcome-row">
                 <div>
-                  <p className="eyebrow">MONDAY, DECEMBER 7, 2026</p>
+                  <p className="eyebrow">{today}</p>
                   <h2>
                     {activeNav === 'Overview'
                       ? 'Welcome to DeskOps'
@@ -416,17 +295,10 @@ function App() {
                   </h2>
                   <p className="muted">
                     {activeNav === 'Overview'
-                      ? "Here's what's happening across your properties today."
-                      : `Manage your ${activeNav.toLowerCase()} in one place.`}
+                      ? "Here's an overview of maintenance requests across your demo property."
+                      : `Explore ${activeNav.toLowerCase()} in the DeskOps demo.`}
                   </p>
                 </div>
-
-                <button
-                  className="primary-button"
-                  onClick={() => setShowForm(true)}
-                >
-                  <span>＋</span> Create ticket
-                </button>
               </section>
 
               <section className="stats-grid">
@@ -436,9 +308,7 @@ function App() {
                     <span className="stat-icon purple">▤</span>
                   </div>
                   <strong>{tickets.length}</strong>
-                  <p>
-                    <span>Recorded in the database</span>
-                  </p>
+                  <p><span>Sample tickets</span></p>
                 </div>
 
                 <div className="stat-card">
@@ -477,8 +347,8 @@ function App() {
                     {urgentCount === 1 ? 'ticket needs' : 'tickets need'} attention
                   </strong>
                   <p>
-                    Review high-priority maintenance requests to keep your
-                    properties running smoothly.
+                    High-priority maintenance requests are highlighted for
+                    easy review.
                   </p>
                 </div>
                 <button
@@ -497,16 +367,10 @@ function App() {
                   <div>
                     <h3>Recent tickets</h3>
                     <p className="muted">
-                      Track and manage maintenance requests.
+                      View sample maintenance requests and their current status.
                     </p>
                   </div>
-
-                  <button
-                    className="text-button"
-                    onClick={() => setActiveNav('Tickets')}
-                  >
-                    View all tickets →
-                  </button>
+                  <span className="demo-label">READ-ONLY</span>
                 </div>
 
                 <div className="table-toolbar">
@@ -539,7 +403,7 @@ function App() {
                     <thead>
                       <tr>
                         <th>Ticket</th>
-                        <th>Property / Resident</th>
+                        <th>Property</th>
                         <th>Category</th>
                         <th>Priority</th>
                         <th>Status</th>
@@ -550,7 +414,7 @@ function App() {
                     <tbody>
                       {filteredTickets.map((ticket) => (
                         <tr
-                          key={ticket.apiId}
+                          key={ticket.id}
                           onClick={() => setSelectedTicket(ticket)}
                         >
                           <td>
@@ -560,9 +424,6 @@ function App() {
 
                           <td>
                             <strong>{ticket.property}</strong>
-                            <span className="cell-subtitle">
-                              {ticket.resident}
-                            </span>
                           </td>
 
                           <td>{ticket.category}</td>
@@ -609,106 +470,6 @@ function App() {
           )}
         </div>
       </main>
-
-      {showForm && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setShowForm(false)}
-        >
-          <section
-            className="ticket-modal"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="modal-heading">
-              <div>
-                <span className="eyebrow">NEW REQUEST</span>
-                <h3>Create a ticket</h3>
-              </div>
-
-              <button
-                className="close-button"
-                onClick={() => setShowForm(false)}
-              >
-                ×
-              </button>
-            </div>
-
-            <form onSubmit={createTicket}>
-              <label>
-                Issue title
-                <input
-                  required
-                  value={newTitle}
-                  onChange={(event) => setNewTitle(event.target.value)}
-                  placeholder="e.g. Leaking kitchen tap"
-                />
-              </label>
-
-              <label>
-                Description
-                <textarea
-                  required
-                  value={newDescription}
-                  onChange={(event) => setNewDescription(event.target.value)}
-                  placeholder="Describe the maintenance issue..."
-                />
-              </label>
-
-              <label>
-                Property
-                <input
-                  value="Greenfield Apartments"
-                  disabled
-                  readOnly
-                />
-              </label>
-
-              <label>
-                Category
-                <select
-                  value={newCategory}
-                  onChange={(event) => setNewCategory(event.target.value)}
-                >
-                  <option>General</option>
-                  <option>Plumbing</option>
-                  <option>Electrical</option>
-                  <option>HVAC</option>
-                  <option>Maintenance</option>
-                </select>
-              </label>
-
-              <label>
-                Priority
-                <select
-                  value={newPriority}
-                  onChange={(event) =>
-                    setNewPriority(event.target.value as Priority)
-                  }
-                >
-                  <option>Low</option>
-                  <option>Medium</option>
-                  <option>High</option>
-                  <option>Urgent</option>
-                </select>
-              </label>
-
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => setShowForm(false)}
-                >
-                  Cancel
-                </button>
-
-                <button type="submit" className="primary-button">
-                  Create ticket
-                </button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
     </div>
   )
 }
