@@ -79,7 +79,8 @@ function App() {
   useEffect(() => {
     async function loadTickets() {
       try {
-        const response = await fetch('/demo/tickets')
+        const API_BASE_URL = import.meta.env.VITE_API_URL ?? ''
+        const response = await fetch(`${API_BASE_URL}/demo/tickets`)
 
         if (!response.ok) {
           throw new Error('Could not load demo tickets')
